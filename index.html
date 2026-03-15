@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kisan Sathi - AI Crop & Market Advisor</title>
+    
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2E7D32">
+    <link rel="apple-touch-icon" href="icons/icon.svg">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- App Container for Mobile Feel -->
+    <div class="app-container">
+        
+        <!-- Header -->
+        <header class="glass-header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="ri-leaf-fill"></i>
+                    <h1>Kisan Sathi</h1>
+                </div>
+                <div class="header-actions">
+                    <button id="lang-toggle" class="icon-btn" title="Translate to Hindi/English">
+                        <span class="lang-text" style="font-weight: 700; font-size: 1rem; position: relative;">हिंदी</span>
+                    </button>
+                    <button id="weather-btn" class="icon-btn" title="Weather Alert">
+                        <i class="ri-sun-cloudry-fill"></i>
+                    </button>
+                     <button id="sos-btn" class="icon-btn sos" title="Emergency SOS">
+                        <i class="ri-alarm-warning-fill"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Weather Banner (Hidden by Default) -->
+            <div id="weather-banner" class="weather-banner hidden">
+                <div class="weather-info">
+                    <i class="ri-showers-line"></i>
+                    <div>
+                        <span class="weather-temp">28°C</span>
+                        <span class="weather-desc" data-i18n="weather_rain">Rain expected tomorrow. Good time to sow!</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="content-scroll">
+            
+            <!-- Views Container -->
+            <div id="views">
+                
+                <!-- Home View -->
+                <section id="view-home" class="view active">
+                    <div class="hero-section">
+                        <h2 data-i18n="greeting">Welcome, Farmer</h2>
+                        <p data-i18n="hero_sub">How can we help your crops today?</p>
+                    </div>
+
+                    <div class="action-grid">
+                        <button class="action-card primary" onclick="app.switchView('scan')">
+                            <div class="card-icon"><i class="ri-camera-lens-fill"></i></div>
+                            <h3 data-i18n="scan_crop">Scan Crop</h3>
+                            <p data-i18n="scan_desc">Instant disease detection</p>
+                        </button>
+                        
+                        <button class="action-card secondary" onclick="app.switchView('market')">
+                            <div class="card-icon"><i class="ri-bar-chart-box-fill"></i></div>
+                            <h3 data-i18n="market_prices">Market Prices</h3>
+                            <p data-i18n="market_desc">Live mandi rates</p>
+                        </button>
+                    </div>
+
+                    <div class="community-alerts">
+                        <div class="section-title">
+                            <i class="ri-rss-line"></i> <h3 data-i18n="local_alerts">Local Alerts</h3>
+                        </div>
+                        <div class="alert-carousel" id="alert-container">
+                            <!-- Injected via JS -->
+                            <div class="alert-item warning">
+                                <i class="ri-alert-fill"></i>
+                                <div>
+                                    <strong>Pest Warning:</strong> High risk of Fall Armyworm in your district this week.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Scan View -->
+                <section id="view-scan" class="view hidden">
+                    <div class="page-header">
+                        <button class="back-btn" onclick="app.switchView('home')"><i class="ri-arrow-left-line"></i></button>
+                        <h2 data-i18n="scan_crop">Scan Crop</h2>
+                    </div>
+
+                    <div class="scanner-container">
+                        <!-- New Crop Type Selector -->
+                        <div class="scan-crop-selector" style="margin-bottom: 1rem;">
+                            <label data-i18n="select_crop_scan" style="display:block; margin-bottom: 0.5rem; font-weight: 500;">Select Crop Type</label>
+                            <div class="select-wrapper">
+                                <select id="scan-crop-type">
+                                    <option value="wheat" data-i18n="crop_wheat">Wheat</option>
+                                    <option value="tomato" data-i18n="crop_tomato">Tomato</option>
+                                    <option value="potato" data-i18n="crop_potato">Potato</option>
+                                    <option value="rice" data-i18n="crop_rice">Rice</option>
+                                    <option value="corn" data-i18n="crop_corn">Corn</option>
+                                    <option value="onion" data-i18n="crop_onion">Onion</option>
+                                </select>
+                                <i class="ri-arrow-down-s-line"></i>
+                            </div>
+                        </div>
+
+                        <div class="camera-frame" id="camera-frame">
+                            <i class="ri-upload-cloud-2-line upload-icon"></i>
+                            <p data-i18n="upload_prompt">Tap to upload leaf photo</p>
+                            <input type="file" id="image-upload" accept="image/*" class="hidden-input">
+                            <img id="preview-image" class="hidden">
+                        </div>
+                        
+                        <div class="scan-actions">
+                            <button id="analyze-btn" class="btn-primary disabled" disabled>
+                                <i class="ri-scan-2-line"></i> <span data-i18n="analyze">Analyze Image</span>
+                            </button>
+                        </div>
+
+                        <!-- Results Section -->
+                        <div id="scan-results" class="results-card hidden glass-card">
+                            <div class="result-header">
+                                <div class="disease-status" id="disease-status-indicator"></div>
+                                <h3 id="disease-name">Healthy</h3>
+                                
+                                <div class="severity-badge-container" style="margin: 0.5rem 0;">
+                                    <span id="disease-severity" class="badge-low" data-i18n="severity_low">Low Severity</span>
+                                </div>
+                                
+                                <!-- Animated Confidence -->
+                                <div class="confidence-container" style="margin-top: 1rem; text-align: left;">
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 5px;">
+                                        <span data-i18n="confidence_score">Confidence Score</span>
+                                        <span id="disease-confidence-text">98%</span>
+                                    </div>
+                                    <div class="progress-bar-bg">
+                                        <div class="progress-bar-fill" id="disease-confidence-bar" style="width: 98%;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="advisory-box">
+                                <h4 data-i18n="expert_advice">Expert Advice</h4>
+                                <p id="disease-advice">Your crop is looking great! Maintain regular watering.</p>
+                                <button class="play-audio-btn" id="play-advice-btn" title="Listen to advice">
+                                    <i class="ri-volume-up-line"></i>
+                                </button>
+                            </div>
+
+                            <button class="btn-outline mt-4" onclick="app.switchView('market')">
+                                <span data-i18n="check_prices_now">Check Market Prices Now -></span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Market View -->
+                <section id="view-market" class="view hidden">
+                    <div class="page-header">
+                        <button class="back-btn" onclick="app.switchView('home')"><i class="ri-arrow-left-line"></i></button>
+                        <h2 data-i18n="market_prices">Market Prices</h2>
+                    </div>
+
+                    <div class="market-controls">
+                        <div class="select-wrapper">
+                            <select id="crop-select">
+                                <option value="wheat" data-i18n="crop_wheat">Wheat</option>
+                                <option value="tomato" data-i18n="crop_tomato">Tomato</option>
+                                <option value="potato" data-i18n="crop_potato">Potato</option>
+                                <option value="rice" data-i18n="crop_rice">Rice</option>
+                                <option value="corn" data-i18n="crop_corn">Corn</option>
+                                <option value="onion" data-i18n="crop_onion">Onion</option>
+                            </select>
+                            <i class="ri-arrow-down-s-line"></i>
+                        </div>
+                        <button id="refresh-location" class="icon-btn-small" title="Update Location">
+                            <i class="ri-map-pin-2-fill"></i> <span id="location-text">Locating...</span>
+                        </button>
+                    </div>
+
+                    <!-- Tabs for Map vs List -->
+                    <div class="tab-controls">
+                        <button class="tab-btn active" data-target="mandi-list"><i class="ri-list-check"></i> List</button>
+                        <button class="tab-btn" data-target="mandi-map"><i class="ri-map-2-line"></i> Map</button>
+                    </div>
+
+                    <div class="tab-content active" id="mandi-list">
+                        <div class="best-price-alert mb-4">
+                            <i class="ri-money-rupee-circle-fill"></i>
+                            <div>
+                                <strong data-i18n="sell_now">Sell Now Alert!</strong>
+                                <span id="best-mandi-text">Meerut Mandi offering highest rate today.</span>
+                            </div>
+                        </div>
+
+                        <!-- Profit Calculator -->
+                        <div class="profit-calculator mb-4 glass-card" style="padding: 1rem;">
+                            <h4 data-i18n="profit_calc_title" style="margin-bottom: 0.5rem;"><i class="ri-calculator-line" style="color:var(--primary)"></i> Expected Profit</h4>
+                            <div style="display: flex; gap: 0.5rem; align-items: flex-end;">
+                                <div style="flex: 1;">
+                                    <label style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="qty_qtl">Yield (Qtl)</label>
+                                    <input type="number" id="profit-qty" value="10" min="1" class="calc-input">
+                                </div>
+                                <div style="flex: 1;">
+                                    <label style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="transport_cost">Transport (₹)</label>
+                                    <input type="number" id="profit-transport" value="500" min="0" class="calc-input">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="price-cards" id="price-container">
+                            <!-- Injected by JS -->
+                             <div class="skeleton-card"></div>
+                             <div class="skeleton-card"></div>
+                        </div>
+                        
+                        <!-- Chart Container -->
+                        <div class="chart-container glass-card">
+                            <h4 data-i18n="price_trend">7-Day Price Trend</h4>
+                            <canvas id="priceChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="tab-content hidden" id="mandi-map" style="height: 400px; border-radius: 16px; overflow: hidden; margin-top: 1rem;">
+                        <div id="leaflet-map" style="height: 100%; width: 100%;"></div>
+                    </div>
+
+                </section>
+
+                <!-- Calendar View -->
+                <section id="view-calendar" class="view hidden">
+                    <div class="page-header">
+                        <button class="back-btn" onclick="app.switchView('home')"><i class="ri-arrow-left-line"></i></button>
+                        <h2 data-i18n="crop_calendar">Crop Calendar</h2>
+                    </div>
+
+                    <div class="tab-controls">
+                        <button class="calendar-tab-btn active" data-target="cal-weather"><i class="ri-sun-cloudry-line"></i> <span data-i18n="tab_weather">Weather</span></button>
+                        <button class="calendar-tab-btn" data-target="cal-month"><i class="ri-calendar-2-line"></i> <span data-i18n="tab_calendar">Calendar</span></button>
+                        <button class="calendar-tab-btn" data-target="cal-tasks"><i class="ri-task-line"></i> <span data-i18n="tab_tasks">Tasks</span></button>
+                    </div>
+
+                    <div class="tab-content active" id="cal-weather">
+                        <div class="skeleton-card"></div>
+                    </div>
+                    <div class="tab-content hidden" id="cal-month">
+                        <div class="skeleton-card"></div>
+                    </div>
+                    <div class="tab-content hidden" id="cal-tasks">
+                        <div class="skeleton-card"></div>
+                    </div>
+                </section>
+
+                <!-- Community View -->
+                <section id="view-community" class="view hidden">
+                    <div class="page-header">
+                        <button class="back-btn" onclick="app.switchView('home')"><i class="ri-arrow-left-line"></i></button>
+                        <h2 data-i18n="nav_community">Community SOS</h2>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="community-actions grid-2x2 mb-4">
+                        <button class="comm-btn danger" onclick="app.openSos()">
+                            <i class="ri-phone-fill"></i>
+                            <span data-i18n="kisan_helpline">Kisan Helpline</span>
+                            <small>1800-180-1551</small>
+                        </button>
+                        <button class="comm-btn info">
+                            <i class="ri-video-chat-line"></i>
+                            <span data-i18n="expert_call">Expert Call</span>
+                        </button>
+                        <button class="comm-btn success">
+                            <i class="ri-shield-check-line"></i>
+                            <span data-i18n="pm_fasal">PM Fasal Bima</span>
+                        </button>
+                        <button class="comm-btn warning" onclick="app.switchView('scan')">
+                            <i class="ri-bug-line"></i>
+                            <span data-i18n="report_disease">Report Disease</span>
+                        </button>
+                    </div>
+
+                    <div class="forum-section">
+                        <div class="section-title" style="justify-content: space-between;">
+                            <h3 data-i18n="forum_feed">Farmer Forum</h3>
+                            <button class="icon-btn-small" id="voice-post-btn"><i class="ri-mic-line"></i> <span data-i18n="voice_post">Post</span></button>
+                        </div>
+                        <div id="forum-feed" class="forum-feed">
+                            <div class="skeleton-card" style="height: 120px;"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav glass-nav">
+            <button class="nav-item active" onclick="app.switchView('home')">
+                <i class="ri-home-5-line"></i>
+                <span data-i18n="nav_home">Home</span>
+            </button>
+            <button class="nav-item" onclick="app.switchView('market')">
+                <i class="ri-line-chart-line"></i>
+                <span data-i18n="nav_market">Market</span>
+            </button>
+            <button class="nav-item scan-fab" onclick="app.switchView('scan')">
+                <div class="fab-inner">
+                    <i class="ri-camera-lens-fill"></i>
+                </div>
+            </button>
+            <button class="nav-item" onclick="app.switchView('calendar')">
+                <i class="ri-calendar-event-line"></i>
+                <span data-i18n="nav_calendar">Calendar</span>
+            </button>
+            <button class="nav-item" onclick="app.switchView('community')">
+                <i class="ri-team-line"></i>
+                <span data-i18n="nav_community">Community</span>
+            </button>
+        </nav>
+
+        <!-- SOS Modal Overlay -->
+        <div id="sos-modal" class="modal hidden">
+            <div class="modal-content warning-theme">
+                <i class="ri-alarm-warning-fill modal-icon pulse"></i>
+                <h3 data-i18n="emergency_sos">Emergency SOS</h3>
+                <p data-i18n="sos_desc">This will send your location and an alert to nearby community farmers and local authorities.</p>
+                <div class="modal-actions">
+                    <button class="btn-cancel" onclick="app.closeSos()">Cancel</button>
+                    <button class="btn-danger" onclick="app.confirmSos()">Send Alert</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- App Logic -->
+    <script src="i18n.js"></script>
+    <script src="tfjs-model.js"></script>
+    <script src="market-api.js"></script>
+    <script src="calendar-api.js"></script>
+    <script src="community.js"></script>
+    <script src="ui-components.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
